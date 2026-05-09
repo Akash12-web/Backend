@@ -1,0 +1,1068 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+
+  <meta charset="UTF-8" />
+
+  <meta
+    name="viewport"
+    content="width=device-width, initial-scale=1.0"
+  />
+
+  <title>AI Travel Planner</title>
+
+  <link rel="stylesheet" href="style.css" />
+
+  <style>
+
+    *{
+      margin:0;
+      padding:0;
+      box-sizing:border-box;
+      font-family:Arial, sans-serif;
+    }
+
+    body{
+      overflow:hidden;
+      background:#f4f6f9;
+    }
+
+    .container{
+      display:flex;
+      width:100vw;
+      height:100vh;
+    }
+
+    .map-section{
+      flex:2;
+      height:100%;
+    }
+
+    #map{
+      width:100%;
+      height:100%;
+    }
+
+    .sidebar{
+      flex:1;
+      padding:20px;
+      overflow-y:auto;
+      background:#fff;
+      border-left:1px solid #ddd;
+    }
+
+    .sidebar h2{
+      margin-bottom:20px;
+      color:#0d6efd;
+    }
+
+    input,
+    select,
+    button{
+      width:100%;
+      padding:12px;
+      margin-top:10px;
+      border-radius:8px;
+      border:1px solid #ccc;
+      font-size:15px;
+    }
+
+    button{
+      background:#0d6efd;
+      color:white;
+      border:none;
+      cursor:pointer;
+      font-weight:bold;
+    }
+
+    button:hover{
+      background:#0b5ed7;
+    }
+
+    .section-title{
+      margin-top:25px;
+      margin-bottom:10px;
+      font-size:22px;
+      font-weight:bold;
+    }
+
+    #location-status{
+      margin-top:10px;
+      color:green;
+      font-weight:bold;
+    }
+
+    .day-btn{
+      margin-top:10px;
+      background:#198754;
+    }
+
+    .day-btn:hover{
+      background:#157347;
+    }
+
+    .transport-card{
+      background:#f8f9fa;
+      padding:12px;
+      margin-top:10px;
+      border-radius:10px;
+      border-left:5px solid #198754;
+    }
+
+    .place-card{
+      background:#f8f9fa;
+      padding:12px;
+      margin-top:12px;
+      border-radius:10px;
+      border-left:5px solid #0d6efd;
+    }
+
+    .place-card h3{
+      margin-bottom:8px;
+    }
+
+    #itinerary pre{
+      white-space:pre-wrap;
+      line-height:1.6;
+      background:#f5f5f5;
+      padding:12px;
+      border-radius:10px;
+      margin-bottom:15px;
+    }
+
+  </style>
+
+</head>
+
+<body>
+
+  <div class="container">
+
+    <!-- 🌍 MAP -->
+    <div class="map-section">
+      <div id="map"></div>
+    </div>
+
+    <!-- 📊 SIDEBAR -->
+    <div class="sidebar">
+
+      <h2>🚀 AI Travel Planner</h2>
+
+      <!-- 📍 LOCATION -->
+      <input
+        id="location"
+        type="text"
+        value="Vizag"
+        placeholder="Enter City"
+      />
+
+      <!-- 🚗 MODE -->
+      <label style="margin-top:15px;display:block;">
+        🚗 Travel Mode
+      </label>
+
+      <select id="travelMode">
+
+        <option value="car">
+          Car
+        </option>
+
+        <option value="bus">
+          Bus
+        </option>
+
+        <option value="train">
+          Train
+        </option>
+
+      </select>
+
+      <!-- 💰 BUDGET -->
+      <label style="margin-top:15px;display:block;">
+        💰 Budget (Minimum ₹5000)
+      </label>
+
+      <input
+        id="budget"
+        type="number"
+        min="5000"
+        value="5000"
+        placeholder="Enter Budget"
+      />
+
+      <!-- 📍 LOCATION STATUS -->
+      <div id="location-status">
+        📍 Detecting location...
+      </div>
+
+      <!-- 📍 REFRESH LOCATION -->
+      <button onclick="getLiveLocation()">
+        📍 Refresh My Location
+      </button>
+
+      <!-- 🚀 GENERATE -->
+      <button onclick="startAI()">
+        Generate Plan
+      </button>
+
+      <!-- 📅 DAYS -->
+      <div id="days-container"></div>
+
+      <!-- 🚗 TRAVEL INFO -->
+      <div class="section-title">
+        🚗 Travel Info
+      </div>
+
+      <div id="travel-info"></div>
+
+      <!-- 🏨 HOTELS -->
+      <div class="section-title">
+        🏨 Hotels
+      </div>
+
+      <div id="hotels"></div>
+
+      <!-- 🍽 FOOD -->
+      <div class="section-title">
+        🍽 Food
+      </div>
+
+      <div id="food"></div>
+
+      <!-- 🤖 ITINERARY -->
+      <div class="section-title">
+        🤖 AI Itinerary
+      </div>
+
+      <div id="itinerary"></div>
+
+    </div>
+
+  </div>
+
+  <script>
+
+    //////////////////////////////////////////////////////
+    // 🌍 GLOBALS
+    //////////////////////////////////////////////////////
+
+    let map;
+
+    let directionsService;
+
+    let directionsRenderer;
+
+    let userMarker;
+
+    let currentPlan = [];
+
+    let currentDay = 0;
+
+    let userLat = null;
+
+    let userLng = null;
+
+    //////////////////////////////////////////////////////
+    // 🌍 MAP INIT
+    //////////////////////////////////////////////////////
+
+    function initMap() {
+
+      map = new google.maps.Map(
+
+        document.getElementById("map"),
+
+        {
+          zoom: 12,
+
+          center: {
+            lat: 17.3850,
+            lng: 78.4867
+          }
+        }
+      );
+
+      ////////////////////////////////////////////////////
+      // 🚗 DIRECTIONS
+      ////////////////////////////////////////////////////
+
+      directionsService =
+        new google.maps.DirectionsService();
+
+      directionsRenderer =
+        new google.maps.DirectionsRenderer({
+
+          map: map,
+
+          suppressMarkers: false
+        });
+
+      ////////////////////////////////////////////////////
+      // 📍 AUTO LOCATION
+      ////////////////////////////////////////////////////
+
+      autoDetectLocation();
+    }
+
+    //////////////////////////////////////////////////////
+    // 📍 AUTO LOCATION
+    //////////////////////////////////////////////////////
+
+    function autoDetectLocation() {
+
+      const statusDiv =
+        document.getElementById(
+          "location-status"
+        );
+
+      if (!navigator.geolocation) {
+
+        statusDiv.innerHTML =
+          "❌ Geolocation not supported";
+
+        return;
+      }
+
+      navigator.geolocation.getCurrentPosition(
+
+        (pos) => {
+
+          userLat =
+            pos.coords.latitude;
+
+          userLng =
+            pos.coords.longitude;
+
+          console.log(
+            "✅ User Location:",
+            userLat,
+            userLng
+          );
+
+          //////////////////////////////////////////////////
+          // 📍 USER LOCATION
+          //////////////////////////////////////////////////
+
+          const userLocation = {
+
+            lat: userLat,
+
+            lng: userLng
+          };
+
+          //////////////////////////////////////////////////
+          // 📍 USER MARKER
+          //////////////////////////////////////////////////
+
+          userMarker =
+            new google.maps.Marker({
+
+              position: userLocation,
+
+              map: map,
+
+              title: "Your Location",
+
+              icon: {
+                url:
+                  "http://maps.google.com/mapfiles/ms/icons/blue-dot.png"
+              }
+            });
+
+          //////////////////////////////////////////////////
+          // 🗺 CENTER MAP
+          //////////////////////////////////////////////////
+
+          map.setCenter(userLocation);
+
+          statusDiv.innerHTML =
+            "✅ Location detected";
+        },
+
+        (err) => {
+
+          console.error(err);
+
+          statusDiv.innerHTML =
+            "⚠️ Location permission denied";
+        }
+      );
+    }
+
+    //////////////////////////////////////////////////////
+    // 📍 REFRESH LOCATION
+    //////////////////////////////////////////////////////
+
+    function getLiveLocation() {
+
+      autoDetectLocation();
+    }
+
+    //////////////////////////////////////////////////////
+    // 🚀 START AI
+    //////////////////////////////////////////////////////
+
+    async function startAI() {
+
+      const location =
+        document.getElementById("location")
+        .value
+        .trim();
+
+      const travelMode =
+        document.getElementById("travelMode")
+        .value;
+
+      ////////////////////////////////////////////////////
+      // 💰 BUDGET
+      ////////////////////////////////////////////////////
+
+      let budget =
+        parseInt(
+          document.getElementById("budget")
+          .value
+        ) || 5000;
+
+      ////////////////////////////////////////////////////
+      // 🔥 MIN BUDGET
+      ////////////////////////////////////////////////////
+
+      if (budget < 5000) {
+
+        budget = 5000;
+      }
+
+      ////////////////////////////////////////////////////
+      // 🔴 VALIDATION
+      ////////////////////////////////////////////////////
+
+      if (!location) {
+
+        alert("Enter location");
+
+        return;
+      }
+
+      ////////////////////////////////////////////////////
+      // ⏳ LOADING
+      ////////////////////////////////////////////////////
+
+      document.getElementById(
+        "days-container"
+      ).innerHTML =
+        "⏳ Generating plan...";
+
+      document.getElementById(
+        "itinerary"
+      ).innerHTML =
+        "⏳ Creating itinerary...";
+
+      ////////////////////////////////////////////////////
+      // 🚀 PAYLOAD
+      ////////////////////////////////////////////////////
+
+      const payload = {
+
+        location: location,
+
+        interests: [
+          "tourist places",
+          "food"
+        ],
+
+        budget: budget,
+
+        days: 7,
+
+        ////////////////////////////////////////////////////
+        // ✅ FIXED KEY
+        ////////////////////////////////////////////////////
+
+        transport_mode: travelMode,
+
+        user_lat: userLat,
+
+        user_lng: userLng
+      };
+
+      console.log(
+        "🚀 PAYLOAD:",
+        payload
+      );
+
+      try {
+
+        ////////////////////////////////////////////////////
+        // 🚀 API CALL
+        ////////////////////////////////////////////////////
+
+        const response = await fetch(
+  "http://127.0.0.1:8000/api/v1/try-ai",
+  {
+    method: "POST",
+
+    headers: {
+      "Content-Type": "application/json"
+    },
+
+    body: JSON.stringify({
+
+      location: location,
+
+      interests: [
+        "tourist places",
+        "food",
+        "hotels"
+      ],
+
+      budget: Number(budget),
+
+      days: 3,
+
+      transport_mode: travelMode,
+
+      user_lat: null,
+
+      user_lng: null
+    })
+  }
+);
+
+        ////////////////////////////////////////////////////
+        // 🔴 ERROR
+        ////////////////////////////////////////////////////
+
+        if (data.status !== "success") {
+
+          throw new Error(
+            data.message ||
+            "AI Failed"
+          );
+        }
+
+        ////////////////////////////////////////////////////
+        // ✅ STORE PLAN
+        ////////////////////////////////////////////////////
+
+        currentPlan =
+          data.daily_plan || [];
+
+        ////////////////////////////////////////////////////
+        // 📅 DAY BUTTONS
+        ////////////////////////////////////////////////////
+
+        createDayButtons(
+          currentPlan
+        );
+
+        ////////////////////////////////////////////////////
+        // 🚗 TRANSPORT INFO
+        ////////////////////////////////////////////////////
+
+        renderTransportInfo(
+          data.travel_info || []
+        );
+
+        ////////////////////////////////////////////////////
+        // 🗺 SHOW DAY 1
+        ////////////////////////////////////////////////////
+
+        if (
+          currentPlan.length > 0
+        ) {
+
+          showDay(0);
+        }
+
+        ////////////////////////////////////////////////////
+        // 🤖 ITINERARY
+        ////////////////////////////////////////////////////
+
+        let itineraryHTML =
+          `<pre>${data.itinerary}</pre>`;
+
+        ////////////////////////////////////////////////////
+        // 📍 PLACE DESCRIPTIONS
+        ////////////////////////////////////////////////////
+
+        if (data.places) {
+
+          data.places.forEach(
+
+            (place, index) => {
+
+              itineraryHTML += `
+
+                <div class="place-card">
+
+                  <h3>
+                    ${index + 1}.
+                    ${place.name}
+                  </h3>
+
+                  <p>
+                    ${
+                      place.description ||
+                      "Beautiful tourist destination."
+                    }
+                  </p>
+
+                </div>
+              `;
+            }
+          );
+        }
+
+        document.getElementById(
+          "itinerary"
+        ).innerHTML =
+          itineraryHTML;
+      }
+
+      catch (err) {
+
+        console.error(err);
+
+        document.getElementById(
+          "itinerary"
+        ).innerHTML =
+          "❌ Failed to load itinerary";
+      }
+    }
+
+    //////////////////////////////////////////////////////
+    // 📅 CREATE DAY BUTTONS
+    //////////////////////////////////////////////////////
+
+    function createDayButtons(plan) {
+
+      const container =
+        document.getElementById(
+          "days-container"
+        );
+
+      container.innerHTML = "";
+
+      plan.forEach((day, i) => {
+
+        const btn =
+          document.createElement(
+            "button"
+          );
+
+        btn.innerText =
+          `Day ${i + 1}`;
+
+        btn.className =
+          "day-btn";
+
+        btn.onclick = () => {
+
+          showDay(i);
+        };
+
+        container.appendChild(btn);
+      });
+    }
+
+    //////////////////////////////////////////////////////
+    // 🚗 TRANSPORT INFO
+    //////////////////////////////////////////////////////
+
+    function renderTransportInfo(
+      travelData
+    ) {
+
+      const container =
+        document.getElementById(
+          "travel-info"
+        );
+
+      container.innerHTML = "";
+
+      ////////////////////////////////////////////////////
+      // 🔴 EMPTY
+      ////////////////////////////////////////////////////
+
+      if (
+        !travelData ||
+        travelData.length === 0
+      ) {
+
+        container.innerHTML =
+          "⚠️ No transport data";
+
+        return;
+      }
+
+      ////////////////////////////////////////////////////
+      // 🚀 LOOP
+      ////////////////////////////////////////////////////
+
+      travelData.forEach((t) => {
+
+        const div =
+          document.createElement(
+            "div"
+          );
+
+        div.className =
+          "transport-card";
+
+        ////////////////////////////////////////////////////
+        // 🚗 ICON
+        ////////////////////////////////////////////////////
+
+        let icon = "🚗";
+
+        if (
+          t.mode === "train"
+        ) {
+
+          icon = "🚆";
+        }
+
+        if (
+          t.mode === "bus"
+        ) {
+
+          icon = "🚌";
+        }
+
+        ////////////////////////////////////////////////////
+        // 🚀 HTML
+        ////////////////////////////////////////////////////
+
+        div.innerHTML = `
+
+          <h3>
+            ${icon}
+            ${t.destination}
+          </h3>
+
+          <p>
+            <b>Transport:</b>
+            ${t.transport_name}
+          </p>
+
+          <p>
+            <b>Mode:</b>
+            ${t.mode}
+          </p>
+
+          <p>
+            <b>Fare:</b>
+            ₹${t.cost_rs}
+          </p>
+
+          <p>
+            <b>ETA:</b>
+            ${t.eta_minutes} mins
+          </p>
+        `;
+
+        container.appendChild(div);
+      });
+    }
+
+    //////////////////////////////////////////////////////
+    // 📍 SHOW DAY
+    //////////////////////////////////////////////////////
+
+    function showDay(index) {
+
+  currentDay = index;
+
+  ////////////////////////////////////////////////////
+  // ✅ DAY DATA
+  ////////////////////////////////////////////////////
+
+  const dayData =
+    currentPlan[index];
+
+  ////////////////////////////////////////////////////
+  // ✅ PLACES
+  ////////////////////////////////////////////////////
+
+  const places =
+    dayData.places || [];
+
+  ////////////////////////////////////////////////////
+  // 🚗 TRAVEL DIV
+  ////////////////////////////////////////////////////
+
+  const travelDiv =
+    document.getElementById(
+      "travel-info"
+    );
+
+  ////////////////////////////////////////////////////
+  // 🧹 CLEAR
+  ////////////////////////////////////////////////////
+
+  travelDiv.innerHTML = "";
+
+  ////////////////////////////////////////////////////
+  // 🏨 HOTEL
+  ////////////////////////////////////////////////////
+
+  if (dayData.hotel) {
+
+    travelDiv.innerHTML += `
+
+      <div class="transport-card">
+
+        <h3>
+          🏨 Hotel Recommendation
+        </h3>
+
+        <p>
+          <b>Name:</b>
+          ${dayData.hotel.name}
+        </p>
+
+        <p>
+          <b>Price:</b>
+          ₹${dayData.hotel.price}
+          / night
+        </p>
+
+      </div>
+    `;
+  }
+
+  ////////////////////////////////////////////////////
+  // 🍽 FOOD
+  ////////////////////////////////////////////////////
+
+  if (dayData.food) {
+
+    travelDiv.innerHTML += `
+
+      <div class="transport-card">
+
+        <h3>
+          🍽 Food Recommendation
+        </h3>
+
+        <p>
+          <b>Dish:</b>
+          ${dayData.food.name}
+        </p>
+
+        <p>
+          <b>Cost:</b>
+          ₹${dayData.food.price}
+        </p>
+
+      </div>
+    `;
+  }
+
+  ////////////////////////////////////////////////////
+  // 🚕 LOCAL TRANSPORT
+  ////////////////////////////////////////////////////
+
+  if (dayData.local_transport) {
+
+    travelDiv.innerHTML += `
+
+      <div class="transport-card">
+
+        <h3>
+          🚕 Local Transport
+        </h3>
+
+        <p>
+          <b>Mode:</b>
+          ${dayData.local_transport.mode}
+        </p>
+
+        <p>
+          <b>Cost:</b>
+          ₹${dayData.local_transport.cost}
+        </p>
+
+      </div>
+    `;
+  }
+
+  ////////////////////////////////////////////////////
+  // 📍 PLACES
+  ////////////////////////////////////////////////////
+
+  places.forEach(place => {
+
+    travelDiv.innerHTML += `
+
+      <div class="place-card">
+
+        <h3>
+          ${place.name}
+        </h3>
+
+        <p>
+          🎫 Entry Fee:
+          <b>
+            ${place.entry_fee || "Free"}
+          </b>
+        </p>
+
+        <p>
+          ${place.description || ""}
+        </p>
+
+      </div>
+    `;
+  });
+
+  console.log(
+    "📍 Places:",
+    places
+  );
+
+  ////////////////////////////////////////////////////
+  // 🔴 EMPTY
+  ////////////////////////////////////////////////////
+
+  if (
+    !places ||
+    places.length === 0
+  ) {
+
+    alert("No places found");
+
+    return;
+  }
+
+  ////////////////////////////////////////////////////
+  // 📍 USER LOCATION
+  ////////////////////////////////////////////////////
+
+  const origin = {
+
+    lat:
+      userLat ||
+      places[0].lat,
+
+    lng:
+      userLng ||
+      places[0].lng
+  };
+
+  ////////////////////////////////////////////////////
+  // 📍 DESTINATION
+  ////////////////////////////////////////////////////
+
+  const destination = {
+
+    lat:
+      places[
+        places.length - 1
+      ].lat,
+
+    lng:
+      places[
+        places.length - 1
+      ].lng
+  };
+
+  ////////////////////////////////////////////////////
+  // 📍 WAYPOINTS
+  ////////////////////////////////////////////////////
+
+  const waypoints =
+    places.map((p) => ({
+
+      location: {
+        lat: p.lat,
+        lng: p.lng
+      },
+
+      stopover: true
+    }));
+
+  ////////////////////////////////////////////////////
+  // 🚗 MODE
+  ////////////////////////////////////////////////////
+
+  let travelMode =
+    google.maps.TravelMode.DRIVING;
+
+  const selected =
+    document.getElementById(
+      "travelMode"
+    ).value;
+
+  if (
+    selected === "bus" ||
+    selected === "train"
+  ) {
+
+    travelMode =
+      google.maps.TravelMode.TRANSIT;
+  }
+
+  ////////////////////////////////////////////////////
+  // 🚀 ROUTE
+  ////////////////////////////////////////////////////
+
+  directionsService.route(
+
+    {
+      origin: origin,
+
+      destination:
+        destination,
+
+      waypoints: waypoints,
+
+      optimizeWaypoints: true,
+
+      travelMode:
+        travelMode
+    },
+
+    (result, status) => {
+
+      console.log(
+        "ROUTE STATUS:",
+        status
+      );
+
+      if (status === "OK") {
+
+        directionsRenderer
+          .setDirections(
+            result
+          );
+
+      } else {
+
+        console.error(
+          "❌ Route Error:",
+          status
+        );
+
+        alert(
+          "Failed to generate route"
+        );
+      }
+    }
+  );
+}
+
+  </script>
+
+  <!-- 🌍 GOOGLE MAP -->
+
+  <script
+    async
+    defer
+    src="https://maps.googleapis.com/maps/api/js?key=AIzaSyAURZ5y9Eqhi-J8DX_81lwg35M3CplEWeo&callback=initMap">
+  </script>
+
+</body>
+
+</html>

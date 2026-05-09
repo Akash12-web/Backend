@@ -1,0 +1,115 @@
+/* 🌍 GLOBAL */
+body {
+  font-family: "Segoe UI", Arial, sans-serif;
+  margin: 0;
+  background: #f4f6f9;
+}
+
+/* 🧱 MAIN LAYOUT */
+.container {
+  display: flex;
+  height: 100vh;
+}
+
+/* 📍 LEFT PANEL (MAP) */
+.map-section {
+  flex: 2;
+  position: relative;
+}
+
+#map {
+  height: 100%;
+  width: 100%;
+}
+
+/* 📊 RIGHT PANEL (DASHBOARD) */
+.sidebar {
+  flex: 1;
+  background: #ffffff;
+  padding: 15px;
+  overflow-y: auto;
+  box-shadow: -2px 0 10px rgba(0,0,0,0.1);
+}
+
+/* 🔘 INPUT + BUTTON */
+input, button {
+  padding: 10px;
+  margin: 5px 0;
+  width: 100%;
+  border-radius: 8px;
+  border: 1px solid #ddd;
+}
+
+button {
+  background: #007bff;
+  color: white;
+  cursor: pointer;
+  border: none;
+  font-weight: bold;
+}
+
+button:hover {
+  background: #0056b3;
+}
+
+/* 📅 DAY BUTTONS */
+.day-btn {
+  margin: 5px;
+  padding: 8px 12px;
+  border-radius: 20px;
+  border: 1px solid #ddd;
+  background: #f1f1f1;
+  cursor: pointer;
+}
+
+.day-btn.active {
+  background: #007bff;
+  color: white;
+}
+
+/* 🧾 CARDS (HOTELS / FOOD) */
+.card {
+  background: white;
+  border-radius: 12px;
+  padding: 12px;
+  margin: 10px 0;
+  box-shadow: 0 3px 10px rgba(0,0,0,0.08);
+  transition: 0.3s;
+}
+
+.card:hover {
+  transform: translateY(-3px);
+}
+
+/* ⭐ TEXT STYLING */
+.card b {
+  font-size: 16px;
+}
+
+.card span {
+  font-size: 13px;
+  color: #555;
+}
+
+/* ⏱ ETA BOX */
+#eta {
+  margin-top: 10px;
+  padding: 10px;
+  background: #eaf3ff;
+  border-radius: 8px;
+  font-weight: bold;
+}
+
+/* 🍽 SECTION TITLES */
+.section-title {
+  margin-top: 15px;
+  font-weight: bold;
+  font-size: 18px;
+}
+
+/* 🔄 LOADER */
+.loader {
+  text-align: center;
+  padding: 10px;
+  font-size: 14px;
+}
