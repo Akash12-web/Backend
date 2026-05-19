@@ -18,6 +18,7 @@ from services.transport.transport_service import (
 from ai_engine.places.place_description_service import (
     get_place_description
 )
+
 from ai_engine.pricing.entry_fee_service import (
     get_entry_fee
 )
@@ -25,8 +26,11 @@ from ai_engine.pricing.entry_fee_service import (
 from services.travel_cost_service import (
     get_food_recommendation,
     get_hotel_recommendation,
-    get_local_transport
+    get_local_transport,
+    calculate_total_budget
 )
+
+
 ########################################################
 # 🚀 REMOVE DUPLICATES
 ########################################################
@@ -145,9 +149,6 @@ def balance_categories(places):
         else:
             tourist.append(p)
 
-    ########################################################
-    # 🔥 BALANCED MIX
-    ########################################################
     return (
         tourist[:20]
         + food[:10]
@@ -210,28 +211,16 @@ def enrich_place_descriptions(places):
 
         try:
 
-            ################################################
-            # ✅ PLACE NAME
-            ################################################
             place_name = place.get("name", "")
 
-            ################################################
-            # ✅ DESCRIPTION
-            ################################################
             description = get_place_description(
                 place_name
             )
 
-            ################################################
-            # ✅ ENTRY FEE
-            ################################################
             entry_fee = get_entry_fee(
                 place_name
             )
 
-            ################################################
-            # ✅ UPDATE PLACE
-            ################################################
             place["description"] = description
 
             place["entry_fee"] = entry_fee
@@ -251,16 +240,8 @@ def enrich_place_descriptions(places):
 
         enriched.append(place)
 
-    ####################################################
-    # ✅ DEBUG PRINT
-    ####################################################
-    print(
-        "✅ Entry fees added:"
-    )
-
-    print(
-        enriched[:2]
-    )
+    print("✅ Entry fees added:")
+    print(enriched[:2])
 
     return enriched
 
@@ -277,16 +258,10 @@ def build_transport_data(
 
     travel_info = []
 
-    ####################################################
-    # 🔥 LIMIT FOR PERFORMANCE
-    ####################################################
     for place in places[:10]:
 
         try:
 
-            ################################################
-            # 🚆 GENERATE TRANSPORT
-            ################################################
             transport_data = (
                 generate_transport_data(
 
@@ -301,9 +276,6 @@ def build_transport_data(
                 )
             )
 
-            ################################################
-            # 📍 APPEND
-            ################################################
             travel_info.append({
 
                 "destination": place.get(
@@ -332,7 +304,7 @@ def run_pipeline(user_input):
     try:
 
         ####################################################
-        # 🚀 EXTRACT INPUTS
+        # 🚀 INPUTS
         ####################################################
         location = str(
             user_input.get("location", "")
@@ -343,16 +315,10 @@ def run_pipeline(user_input):
             ""
         )
 
-        ####################################################
-        # 💰 BUDGET
-        ####################################################
         budget = int(
             user_input.get("budget", 5000)
         )
 
-        ####################################################
-        # 🔥 MINIMUM BUDGET
-        ####################################################
         if budget < 5000:
             budget = 5000
 
@@ -389,7 +355,7 @@ def run_pipeline(user_input):
             }
 
         ####################################################
-        # 🚀 NORMALIZE INTERESTS
+        # 🚀 INTERESTS
         ####################################################
         if isinstance(interests, list):
 
@@ -406,9 +372,7 @@ def run_pipeline(user_input):
         ####################################################
         # 🚀 FETCH PLACES
         ####################################################
-        places = fetch_places(
-            location
-        )
+        places = fetch_places(location)
 
         print(
             f"📍 Raw places fetched: "
@@ -437,44 +401,17 @@ def run_pipeline(user_input):
             }
 
         ####################################################
-        # 🧹 CLEAN DATA
+        # 🧹 CLEANING
         ####################################################
-        places = remove_duplicates(
-            places
-        )
+        places = remove_duplicates(places)
 
-        places = filter_places(
-            places
-        )
+        places = filter_places(places)
 
-        places = balance_categories(
-            places
-        )
+        places = balance_categories(places)
 
-        ####################################################
-        # ⭐ PLACE DESCRIPTIONS
-        ####################################################
         places = enrich_place_descriptions(
             places
         )
-        
-       
-        for place in places:
-
-            try:
-
-                place["entry_fee"] = (
-                    get_entry_fee(place)
-                    )
-
-            except Exception as e:
-
-                print(
-                "❌ Entry Fee Error:",
-                e
-                )
-
-        place["entry_fee"] = "Free"
 
         print(
             f"🧹 Cleaned places: "
@@ -482,25 +419,17 @@ def run_pipeline(user_input):
         )
 
         ####################################################
-        # 🧠 SMART DAY ADJUSTMENT
+        # 🧠 DAY LOGIC
         ####################################################
         MIN_PLACES_PER_DAY = 3
 
-        total_places = len(
-            places
-        )
+        total_places = len(places)
 
-        ####################################################
-        # 🔥 PREVENT EMPTY DAYS
-        ####################################################
         if total_places < days * MIN_PLACES_PER_DAY:
 
             days = max(
-
                 1,
-
-                total_places //
-                MIN_PLACES_PER_DAY
+                total_places // MIN_PLACES_PER_DAY
             )
 
         days = max(1, days)
@@ -510,7 +439,7 @@ def run_pipeline(user_input):
         )
 
         ####################################################
-        # 🚀 LIMIT PLACES
+        # 🚀 LIMIT
         ####################################################
         max_places = days * 5
 
@@ -532,18 +461,12 @@ def run_pipeline(user_input):
                 for p in places
             ]
 
-            ################################################
-            # PLACE EMBEDDINGS
-            ################################################
             place_embeddings = (
                 get_embeddings(
                     place_texts
                 )
             )
 
-            ################################################
-            # USER EMBEDDING
-            ################################################
             user_embedding = (
                 get_embeddings(
                     [interests_text]
@@ -562,7 +485,7 @@ def run_pipeline(user_input):
             user_embedding = []
 
         ####################################################
-        # 🎯 MATCH + RANK
+        # 🎯 RANKING
         ####################################################
         try:
 
@@ -595,44 +518,12 @@ def run_pipeline(user_input):
             ranked = places
 
         ####################################################
-        # 🗺 ROUTE OPTIMIZATION
+        # 🗺 ROUTING
         ####################################################
         try:
 
-            start = None
-
-            ################################################
-            # 📍 USER GPS
-            ################################################
-            if (
-
-                user_input.get("user_lat")
-                is not None
-
-                and
-
-                user_input.get("user_lng")
-                is not None
-            ):
-
-                start = {
-
-                    "lat":
-                        user_input[
-                            "user_lat"
-                        ],
-
-                    "lng":
-                        user_input[
-                            "user_lng"
-                        ]
-                }
-
             routed = optimize_route(
-
-                ranked,
-
-                start=start
+                ranked
             )
 
         except Exception as e:
@@ -645,7 +536,7 @@ def run_pipeline(user_input):
             routed = ranked
 
         ####################################################
-        # 🧠 CONTEXT RERANK
+        # 🧠 CONTEXT
         ####################################################
         try:
 
@@ -654,13 +545,6 @@ def run_pipeline(user_input):
                     routed
                 )
             )
-            for place in final_places:
-
-                if "entry_fee" not in place:
-
-                    place["entry_fee"] = get_entry_fee(
-                        place.get("name", "")
-                            )
 
         except Exception as e:
 
@@ -671,85 +555,117 @@ def run_pipeline(user_input):
 
             final_places = routed
 
-####################################################
-# 📅 SPLIT BY DAYS
-####################################################
+        ####################################################
+        # 📅 SPLIT DAYS
+        ####################################################
         split_places = safe_split_days(
-
-        final_places,
-
-        days
+            final_places,
+            days
         )
 
-####################################################
-# 🚀 FINAL DAILY PLAN
-####################################################
+        ####################################################
+        # 🚀 DAILY PLAN
+        ####################################################
         daily_plan = []
 
-####################################################
-# 📅 BUILD DAY-WISE DATA
-####################################################
-        for day_places in split_places:
+        ####################################################
+        # 🏨 HOTEL FILTER
+        ####################################################
+        hotel_places = [
 
-    ################################################
-    # 🏨 HOTEL
-    ################################################
-            hotel = get_hotel_recommendation(
-        location,
-        budget
-    )
+            p for p in final_places
 
-    ################################################
-    # 🍽 FOOD
-    ################################################
-            food = get_food_recommendation(
-        location
-    )
-
-    ################################################
-    # 🚕 LOCAL TRANSPORT
-    ################################################
-            local_transport = get_local_transport(
-        transport_mode
-    )
-
-    ################################################
-    # ✅ ENTRY FEES
-    ################################################
-            for place in day_places:
-
-                if "entry_fee" not in place:
-
-                    place["entry_fee"] = (
-                    get_entry_fee(
-                    place.get("name", "")
-                )
-            )
-
-    ################################################
-    # ✅ APPEND DAY
-    ################################################
-            daily_plan.append({
-
-        "places": day_places,
-
-        "hotel": hotel,
-
-        "food": food,
-
-        "local_transport":
-            local_transport
-    })
-
-####################################################
-# ✅ DEBUG
-####################################################
-        print("✅ DAILY PLAN CREATED")
-
-        print(daily_plan[:1])
+            if "hotel" in str(
+                p.get("type", "")
+            ).lower()
+        ]
 
         ####################################################
-        # 🚆 TRANSPORT INFO
+        # 🍽 RESTAURANT FILTER
+        ####################################################
+        restaurant_places = [
+
+            p for p in final_places
+
+            if (
+                "restaurant" in str(
+                    p.get("type", "")
+                ).lower()
+
+                or
+
+                "food" in str(
+                    p.get("type", "")
+                ).lower()
+            )
+        ]
+
+        ####################################################
+        # 📅 BUILD PLAN
+        ####################################################
+        for day_places in split_places:
+
+            ################################################
+            # 💰 BUDGET LEVEL
+            ################################################
+            budget_level = "budget"
+
+            if budget > 15000:
+                budget_level = "premium"
+
+            ################################################
+            # 🏨 HOTEL
+            ################################################
+            hotel = get_hotel_recommendation(
+
+                hotels=hotel_places,
+
+                budget=budget,
+
+                days=days
+            )
+
+            ################################################
+            # 🍽 FOOD
+            ################################################
+            food = get_food_recommendation(
+
+                restaurants=restaurant_places,
+
+                budget=budget,
+
+                days=days
+            )
+
+            ################################################
+            # 🚕 LOCAL TRANSPORT
+            ################################################
+            local_transport = get_local_transport(
+
+                transport_mode=transport_mode,
+
+                budget_level=budget_level
+            )
+
+            ################################################
+            # ✅ DAILY PLAN
+            ################################################
+            daily_plan.append({
+
+                "places": day_places,
+
+                "hotel": hotel,
+
+                "food": food,
+
+                "local_transport":
+                    local_transport
+            })
+
+        print("✅ DAILY PLAN CREATED")
+
+        ####################################################
+        # 🚆 TRAVEL INFO
         ####################################################
         travel_info = build_transport_data(
 
@@ -761,16 +677,30 @@ def run_pipeline(user_input):
         )
 
         ####################################################
-        # 🤖 GEMINI ITINERARY
+        # 🤖 ITINERARY
         ####################################################
         try:
 
-            itinerary = generate_itinerary(
+            llm_response = generate_itinerary(
 
-                daily_plan,
+            daily_plan,
 
-                user_input
+            user_input
+)
+
+####################################################
+# ✅ CLEAN LLM RESPONSE
+####################################################
+            if isinstance(llm_response, dict):
+
+                itinerary = llm_response.get(
+                "itinerary",
+                []
             )
+
+            else:
+
+                itinerary = []
 
         except Exception as e:
 
@@ -779,14 +709,154 @@ def run_pipeline(user_input):
                 str(e)
             )
 
-            ################################################
-            # 🔥 FALLBACK
-            ################################################
             itinerary = (
-
                 f"{days}-Day Travel Plan "
                 f"for {location}"
             )
+
+        ####################################################
+        # 💰 HOTEL TOTAL
+        ####################################################
+        hotel_total = sum(
+
+            d["hotel"].get("price", 0)
+
+            for d in daily_plan
+        )
+
+        ####################################################
+        # 🍽 FOOD TOTAL
+        ####################################################
+        food_total = sum(
+
+            d["food"].get("price", 0)
+
+            for d in daily_plan
+        )
+
+        ####################################################
+        # 🚕 LOCAL TRANSPORT TOTAL
+        ####################################################
+        local_transport_total = sum(
+
+            d["local_transport"].get(
+                "cost",
+                0
+            )
+
+            for d in daily_plan
+        )
+
+        ####################################################
+        # 🎟 ENTRY FEES
+        ####################################################
+        entry_fee_total = 0
+
+        for p in final_places:
+
+            fee = str(
+                p.get(
+                    "entry_fee",
+                    "0"
+                )
+            )
+
+            try:
+
+                fee = (
+                    fee.replace("₹", "")
+                    .replace("INR", "")
+                    .replace("Free", "0")
+                    .replace(",", "")
+                    .strip()
+                )
+
+                if fee.isdigit():
+                    entry_fee_total += int(fee)
+
+            except:
+                pass
+
+        ####################################################
+        # 🚆 TRAVEL COST
+        ####################################################
+        travel_cost = 0
+
+        try:
+
+            if travel_info:
+
+                first_transport = (
+                    travel_info[0]
+                    .get("transport", {})
+                )
+
+                options = first_transport.get(
+                    "options",
+                    []
+                )
+
+                if options:
+
+                    option = options[0]
+
+                    ################################################
+                    # TRAIN/BUS
+                    ################################################
+                    if "price" in option:
+
+                        travel_cost = int(
+                            option["price"]
+                        )
+
+                    ################################################
+                    # CAR
+                    ################################################
+                    elif "estimated_fuel_cost" in option:
+
+                        fuel_cost = str(
+                            option[
+                                "estimated_fuel_cost"
+                            ]
+                        )
+
+                        fuel_cost = (
+                            fuel_cost
+                            .replace("₹", "")
+                            .replace(",", "")
+                            .strip()
+                        )
+
+                        travel_cost = int(
+                            fuel_cost
+                        )
+
+        except Exception as e:
+
+            print(
+                "⚠️ Travel Cost Error:",
+                str(e)
+            )
+
+        ####################################################
+        # 💰 FINAL COST SUMMARY
+        ####################################################
+        cost_summary = calculate_total_budget(
+
+            hotel_total=hotel_total,
+
+            food_total=food_total,
+
+            local_transport_total=
+                local_transport_total,
+
+            entry_fee_total=
+                entry_fee_total,
+
+            travel_cost=travel_cost,
+
+            misc_cost=1000
+        )
 
         ####################################################
         # ✅ FINAL RESPONSE
@@ -795,21 +865,30 @@ def run_pipeline(user_input):
 
             "status": "success",
 
+            "destination": location,
+
+            "days": days,
+
+            "user_budget": budget,
+
+            "estimated_budget":
+                cost_summary["grand_total"],
+
+            "budget_exceeded":
+                cost_summary["grand_total"] > budget,
+
+            "transport_mode":
+                transport_mode,
+
             "itinerary": itinerary,
 
             "places": final_places,
 
             "daily_plan": daily_plan,
 
-            ################################################
-            # ⭐ NEW
-            ################################################
             "travel_info": travel_info,
 
-            "budget": budget,
-
-            "transport_mode":
-                transport_mode,
+            "cost_summary": cost_summary,
 
             "total_places":
                 len(final_places),
@@ -819,7 +898,7 @@ def run_pipeline(user_input):
         }
 
     ########################################################
-    # 🔴 GLOBAL PIPELINE ERROR
+    # 🔴 GLOBAL ERROR
     ########################################################
     except Exception as e:
 

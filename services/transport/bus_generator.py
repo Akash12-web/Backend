@@ -16,25 +16,36 @@ BUS_NAMES = [
 
 def generate_bus_options(
     source,
-    destination
+    destination,
+    distance_km,
+    duration
 ):
 
     bus = random.choice(BUS_NAMES)
 
+    price = max(
+        300,
+        int(distance_km * 1.8)
+    )
+
     return [
 
         {
+
             "bus_name": bus,
 
             "source": source,
 
             "destination": destination,
 
-            "price": random.randint(400, 2200),
+            "distance": f"{distance_km} km",
 
-            "duration": f"{random.randint(5,20)} hrs",
+            "duration": duration,
+
+            "price": f"₹{price}",
 
             "bus_type": random.choice([
+
                 "AC Sleeper",
                 "Volvo AC",
                 "Semi Sleeper",

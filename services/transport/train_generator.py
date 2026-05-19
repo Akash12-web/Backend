@@ -8,7 +8,6 @@ TRAINS = [
     "Duronto Express",
     "Garib Rath Express",
     "Jan Shatabdi Express",
-    "Konkan Railway Express",
     "Intercity Express",
     "Superfast Express"
 ]
@@ -16,25 +15,36 @@ TRAINS = [
 
 def generate_train_options(
     source,
-    destination
+    destination,
+    distance_km,
+    duration
 ):
 
     train = random.choice(TRAINS)
 
+    price = max(
+        200,
+        int(distance_km * 1.2)
+    )
+
     return [
 
         {
+
             "train_name": train,
 
             "source": source,
 
             "destination": destination,
 
-            "price": random.randint(250, 2500),
+            "distance": f"{distance_km} km",
 
-            "duration": f"{random.randint(4,18)} hrs",
+            "duration": duration,
+
+            "price": f"₹{price}",
 
             "seat_type": random.choice([
+
                 "Sleeper",
                 "3A",
                 "2A",

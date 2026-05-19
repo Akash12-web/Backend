@@ -1,51 +1,129 @@
-# backend/services/maps/distance_matrix.py
-
 import requests
-from config.api_keys import GOOGLE_API_KEY
+
+from config.api_keys import (
+    GOOGLE_API_KEY
+)
 
 
-def get_distance_matrix(origins, destinations):
-    """
-    Get travel time + distance between multiple points
-    """
+########################################################
+# 🚀 GOOGLE DISTANCE MATRIX
+########################################################
 
-    url = "https://maps.googleapis.com/maps/api/distancematrix/json"
-
-    origins_str = "|".join(
-        [f"{o['lat']},{o['lng']}" for o in origins]
-    )
-
-    destinations_str = "|".join(
-        [f"{d['lat']},{d['lng']}" for d in destinations]
-    )
-
-    params = {
-        "origins": origins_str,
-        "destinations": destinations_str,
-        "mode": "driving",
-        "key": GOOGLE_API_KEY
-    }
+def get_distance_and_duration(
+    source,
+    destination
+):
 
     try:
-        res = requests.get(url, params=params)
-        data = res.json()
 
-        if data.get("status") != "OK":
-            print("Distance Matrix Error:", data)
-            return []
+        ################################################
+        # API URL
+        ################################################
 
-        results = []
+        url = (
+            "https://maps.googleapis.com/maps/api/"
+            "distancematrix/json"
+        )
 
-        for row in data["rows"]:
-            for element in row["elements"]:
-                results.append({
-                    "distance": element.get("distance", {}).get("text"),
-                    "duration": element.get("duration", {}).get("text"),
-                    "duration_value": element.get("duration", {}).get("value")
-                })
+        ################################################
+        # PARAMS
+        ################################################
 
-        return results
+        params = {
+
+            "origins": source,
+
+            "destinations": destination,
+
+            "units": "metric",
+
+            "key": GOOGLE_API_KEY
+        }
+
+        ################################################
+        # API CALL
+        ################################################
+
+        response = requests.get(
+
+            url,
+
+            params=params,
+
+            timeout=10
+        )
+
+        data = response.json()
+
+        ################################################
+        # VALIDATION
+        ################################################
+
+        rows = data.get("rows", [])
+
+        if not rows:
+
+            return None
+
+        elements = rows[0].get(
+            "elements",
+            []
+        )
+
+        if not elements:
+
+            return None
+
+        element = elements[0]
+
+        if element.get("status") != "OK":
+
+            return None
+
+        ################################################
+        # DISTANCE
+        ################################################
+
+        distance_text = element[
+            "distance"
+        ]["text"]
+
+        distance_value = element[
+            "distance"
+        ]["value"]
+
+        ################################################
+        # DURATION
+        ################################################
+
+        duration_text = element[
+            "duration"
+        ]["text"]
+
+        ################################################
+        # RETURN
+        ################################################
+
+        return {
+
+            "distance_text":
+                distance_text,
+
+            "distance_km":
+                round(
+                    distance_value / 1000,
+                    2
+                ),
+
+            "duration":
+                duration_text
+        }
 
     except Exception as e:
-        print("Distance Matrix Exception:", str(e))
-        return []
+
+        print(
+            "❌ Distance Matrix Error:",
+            str(e)
+        )
+
+        return None
